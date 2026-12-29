@@ -1,0 +1,279 @@
+{% extends 'base.html' %}
+{% from 'components/_macros.html' import status_badge %}
+
+{% block title %}Traffic Simulation{% endblock %}
+{% set page_title = 'Four-Way Intersection Simulation' %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;" class="mb-2">
+      {{ status_badge('Live Simulation Results (Real-Time Canvas)', 'cyan') }}
+      <span id="sim-controller-badge" class="badge {% if initial_state.controller == 'q_learning' %}badge-green{% else %}badge-amber{% endif %}">
+        <span class="status-dot{% if initial_state.controller == 'q_learning' %} pulse{% endif %}"></span>
+        {{ initial_state.controller_label }}
+      </span>
+    </div>
+    <h1>Four-Way Traffic Intersection Simulator</h1>
+    <p>
+      Real-time top-down simulation driven by a decoupled Python/NumPy physics engine
+      (<span class="mono">ai/environment/traffic_simulation.py</span>) rendered on HTML5 Canvas.
+      Active intersection: <strong class="mono text-cyan">{{ initial_state.config.intersection_code }}</strong>
+      — {{ initial_state.config.intersection_name }}.
+    </p>
+  </div>
+</div>
+
+<!-- Simulation Control Bar -->
+<section class="card sim-toolbar">
+  <div class="sim-controls-group">
+    <button type="button" class="btn btn-primary" id="btn-sim-start">Start</button>
+    <button type="button" class="btn btn-secondary" id="btn-sim-pause" disabled>Pause</button>
+    <button type="button" class="btn btn-ghost" id="btn-sim-reset">Reset</button>
+    <button type="button" class="btn btn-secondary" id="btn-sim-save" title="Persist current run snapshot into SQLite simulation_runs">Save Snapshot</button>
+  </div>
+
+  <div class="sim-controls-group">
+    <span id="sim-status-badge" class="badge badge-neutral">
+      <span class="status-dot"></span>Ready
+    </span>
+    <div class="sim-clock-pill" title="Simulated elapsed time">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span id="sim-clock">00:00.0</span>
+    </div>
+  </div>
+</section>
+
+<!-- Main Workspace: Canvas + Live Telemetry -->
+<section class="sim-workspace mb-6">
+  <!-- Left: Top-down Canvas -->
+  <div class="card sim-canvas-card">
+    <div class="sim-canvas-header">
+      <div>
+        <h2 class="card-title">Intersection Live View</h2>
+        <p class="card-subtitle">Right-hand traffic · 2 lanes per direction · Collision-free car-following physics</p>
+      </div>
+      <div class="speed-group" role="group" aria-label="Simulation speed">
+        {% for spd in [0.5, 1, 2, 4] %}
+        <button
+          type="button"
+          class="speed-btn{% if initial_state.config.speed_multiplier == spd %} active{% endif %}"
+          data-speed="{{ spd }}"
+        >{{ spd }}&times;</button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="sim-canvas-frame">
+      <canvas id="sim-canvas" aria-label="Four-way traffic intersection simulation canvas"></canvas>
+    </div>
+
+    <div class="sim-legend-bar">
+      <div class="legend-items">
+        <span class="legend-chip"><span class="legend-swatch" style="background:#38bdf8;"></span>Car</span>
+        <span class="legend-chip"><span class="legend-swatch" style="background:#14b8a6;width:18px;"></span>Bus</span>
+        <span class="legend-chip"><span class="legend-swatch" style="background:#f59e0b;width:16px;"></span>Truck</span>
+        <span class="legend-chip"><span class="legend-swatch" style="background:#fb7185;width:8px;"></span>Motorcycle</span>
+        <span class="legend-chip"><span class="legend-swatch" style="background:#ff3b30;"></span>Braking</span>
+      </div>
+      <span class="mono text-xs text-muted">Fixed &Delta;t = {{ initial_state.dt }}s</span>
+    </div>
+  </div>
+
+  <!-- Right: Signals, Queues, Config & Metrics -->
+  <div class="sim-side-stack">
+    <!-- Current Signal Phase -->
+    <div class="card">
+      <div class="phase-banner">
+        <div>
+          <div class="text-xs text-muted fw-600" style="text-transform:uppercase;letter-spacing:0.06em;">Active Signal Phase</div>
+          <div class="phase-banner-name" id="sim-phase-name">{{ initial_state.phase.name }}</div>
+          <div class="text-xs text-muted mt-1">Switches: <span class="mono text-primary" id="sim-phase-switches">0</span></div>
+        </div>
+        <div style="text-align:right;">
+          <div class="text-xs text-muted">Time Left</div>
+          <div class="phase-countdown" id="sim-phase-remaining">{{ initial_state.phase.remaining_sec }}s</div>
+        </div>
+      </div>
+
+      <div class="dir-grid mt-4">
+        {% for dir in ['north', 'south', 'east', 'west'] %}
+        <div class="dir-card sig-{{ initial_state.signals[dir] }}" id="dir-card-{{ dir }}">
+          <div class="dir-card-head">
+            <span class="dir-title">{{ dir }}</span>
+            <span class="badge badge-neutral" id="dir-sig-{{ dir }}">{{ initial_state.signals[dir] | upper }}</span>
+          </div>
+          <div class="dir-stats">
+            <div><span class="dir-queue-num" id="dir-q-{{ dir }}">0</span> <span class="text-xs text-muted">queued</span></div>
+            <span class="text-xs text-secondary" id="dir-active-{{ dir }}">0 active</span>
+          </div>
+          <div class="queue-bar-track">
+            <div class="queue-bar-fill" id="dir-bar-{{ dir }}" style="width: 0%;"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Key Totals & Vehicle Mix -->
+    <div class="card">
+      <div class="card-header" style="margin-bottom:0.75rem;">
+        <h2 class="card-title">Live Traffic Metrics</h2>
+      </div>
+      <div class="grid grid-2" style="gap:0.65rem;">
+        <div class="approach-chip" style="text-align:left;padding:0.65rem 0.8rem;">
+          <div class="dir">Active Vehicles</div>
+          <div class="val text-cyan" id="kpi-total-active">0</div>
+          <div class="text-xs text-muted" id="kpi-total-spawned">Spawned: 0</div>
+        </div>
+        <div class="approach-chip" style="text-align:left;padding:0.65rem 0.8rem;">
+          <div class="dir">Total Queued</div>
+          <div class="val text-red" id="kpi-total-queue">0</div>
+          <div class="text-xs text-muted">Waiting at red/yellow</div>
+        </div>
+        <div class="approach-chip" style="text-align:left;padding:0.65rem 0.8rem;">
+          <div class="dir">Cleared Vehicles</div>
+          <div class="val text-green" id="kpi-total-cleared">0</div>
+          <div class="text-xs text-muted">Exited intersection</div>
+        </div>
+        <div class="approach-chip" style="text-align:left;padding:0.65rem 0.8rem;">
+          <div class="dir">Avg Waiting Time</div>
+          <div class="val text-amber" id="kpi-avg-wait">0.00s</div>
+          <div class="text-xs text-muted">Active + cleared mean</div>
+        </div>
+      </div>
+
+      <div class="text-xs text-muted fw-600 mt-4 mb-2" style="text-transform:uppercase;letter-spacing:0.06em;">Active Vehicle Types</div>
+      <div class="vtype-grid">
+        <div class="vtype-chip"><div class="vt-label">Cars</div><div class="vt-val" id="vtype-car">0</div></div>
+        <div class="vtype-chip"><div class="vt-label">Buses</div><div class="vt-val" id="vtype-bus">0</div></div>
+        <div class="vtype-chip"><div class="vt-label">Trucks</div><div class="vt-val" id="vtype-truck">0</div></div>
+        <div class="vtype-chip"><div class="vt-label">Motos</div><div class="vt-val" id="vtype-motorcycle">0</div></div>
+      </div>
+    </div>
+
+    <!-- Live AI Decision Inspector (shown when Q-Learning controls the intersection) -->
+    <div class="card{% if initial_state.controller != 'q_learning' %} hidden{% endif %}" id="ai-decision-card">
+      <div class="card-header" style="margin-bottom:0.5rem;">
+        <div>
+          <h2 class="card-title">Live Q-Learning Decision</h2>
+          <p class="card-subtitle">Real greedy choice from saved <span class="mono">.npz</span> Q-table</p>
+        </div>
+        <span class="badge badge-green mono" id="ai-decision-count">0 calls</span>
+      </div>
+      <div class="kv-list" id="ai-decision-body">
+        <div class="kv-row">
+          <span class="kv-key">Status</span>
+          <span class="kv-val text-secondary">Waiting for current green phase to finish...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Density & Signal Timing Controls -->
+    <div class="card">
+      <div class="card-header" style="margin-bottom:0.75rem;">
+        <h2 class="card-title">Environment Controls</h2>
+      </div>
+      <div class="form-group mb-4">
+        <label class="form-label" for="sim-controller">Signal Controller Mode</label>
+        <select id="sim-controller" class="form-control">
+          <option value="fixed_time" {% if initial_state.controller != 'q_learning' %}selected{% endif %}>Fixed-Time Baseline Controller</option>
+          <option value="q_learning" {% if initial_state.controller == 'q_learning' %}selected{% endif %} {% if not has_trained_model %}disabled{% endif %}>
+            Trained Q-Learning Agent {% if has_trained_model %}({{ active_model.state_count }} states){% else %}(Train first){% endif %}
+          </option>
+        </select>
+        {% if not has_trained_model %}
+        <span class="form-hint">No trained model yet. <a href="{{ url_for('main.rl_training') }}">Train a Q-Learning agent &rarr;</a></span>
+        {% endif %}
+      </div>
+      <div class="form-group mb-4">
+        <label class="form-label" for="sim-density">Traffic Density Profile</label>
+        <select id="sim-density" class="form-control">
+          {% for key, preset in density_presets.items() %}
+          <option value="{{ key }}" {% if initial_state.config.density == key %}selected{% endif %}>{{ preset.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="sim-green-sec">
+          <span>Fixed Green Duration</span>
+          <span class="mono text-cyan" id="sim-green-val">{{ initial_state.config.green_sec | int }}s</span>
+        </label>
+        <div class="range-row">
+          <span class="mono text-xs text-muted">5s</span>
+          <input type="range" id="sim-green-sec" min="5" max="40" step="1" value="{{ initial_state.config.green_sec | int }}">
+          <span class="mono text-xs text-muted">40s</span>
+        </div>
+        <span class="form-hint">Yellow clearance: {{ initial_state.config.yellow_sec | int }}s &middot; All-red clearance: {{ initial_state.config.all_red_sec | int }}s</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Real-Time Queue Length Chart -->
+<section class="card mb-6">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Real-Time Queue Length Trend</h2>
+      <p class="card-subtitle">Waiting vehicles per direction sampled every simulated second</p>
+    </div>
+    {{ status_badge('Live Chart.js Telemetry', 'cyan') }}
+  </div>
+  <div class="chart-box" style="height: 240px;">
+    <canvas id="simQueueChart"></canvas>
+  </div>
+</section>
+
+<!-- Saved Fixed-Time Snapshots -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Saved Simulation Snapshots (SQLite)</h2>
+      <p class="card-subtitle">Real Fixed-Time baseline records stored in <span class="mono">simulation_runs</span></p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Run Name</th>
+          <th>Intersection</th>
+          <th>Density</th>
+          <th>Cleared / Total</th>
+          <th>Avg Wait</th>
+          <th>Switches</th>
+        </tr>
+      </thead>
+      <tbody id="recent-runs-body">
+        {% for r in recent_runs %}
+        <tr>
+          <td class="fw-600">{{ r.name }}</td>
+          <td class="mono text-xs text-cyan">{{ r.intersection_code }}</td>
+          <td><span class="badge badge-neutral">{{ r.scenario_name }}</span></td>
+          <td class="mono">{{ r.vehicles_cleared }} / {{ r.total_vehicles }}</td>
+          <td class="mono text-amber">{{ '%.2f' | format(r.avg_wait_time_sec) }}s</td>
+          <td class="mono">{{ r.phase_switches }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="text-muted" style="text-align:center;padding:1.4rem;">
+            No simulation snapshots saved yet. Run the simulation and click &ldquo;Save Snapshot&rdquo;.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script id="simulation-initial-state" type="application/json">{{ initial_state | tojson }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/simulation_renderer.js') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation.js') }}"></script>
+{% endblock %}

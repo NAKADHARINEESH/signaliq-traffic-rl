@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+{% from 'components/_macros.html' import status_badge %}
+
+{% block title %}Architecture{% endblock %}
+{% set page_title = 'System Architecture & Specification' %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Platform Architecture &amp; RL Specification</h1>
+    <p>
+      Technical blueprint detailing the modular separation of presentation, REST API/services,
+      Q-Learning AI contracts, and SQLite persistence across all six project phases.
+    </p>
+  </div>
+  <div class="header-actions">
+    {{ status_badge('Clean Layered Architecture', 'cyan') }}
+  </div>
+</div>
+
+<!-- 4-Layer Architecture -->
+<section class="card mb-6">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Modular Layer Separation</h2>
+      <p class="card-subtitle">Each layer communicates through clean, testable boundaries</p>
+    </div>
+  </div>
+
+  <div class="arch-layers">
+    <div class="arch-layer">
+      <div class="arch-layer-label">Layer 1 &middot; Frontend</div>
+      <h4>Smart-City Web UI</h4>
+      <ul>
+        <li>Jinja2 reusable macros &amp; layouts</li>
+        <li>CSS custom-property design system</li>
+        <li>Modular vanilla ES6 Fetch client</li>
+        <li>Chart.js data visualization</li>
+      </ul>
+    </div>
+    <div class="arch-layer">
+      <div class="arch-layer-label">Layer 2 &middot; Backend</div>
+      <h4>Flask App Factory &amp; API</h4>
+      <ul>
+        <li>Blueprints: <span class="mono">main</span> &amp; <span class="mono">api</span></li>
+        <li>Strict payload validation service</li>
+        <li>Repository pattern in <span class="mono">models/</span></li>
+        <li>Standardized JSON response envelopes</li>
+      </ul>
+    </div>
+    <div class="arch-layer">
+      <div class="arch-layer-label">Layer 3 &middot; AI Core</div>
+      <h4>RL Contracts (NumPy)</h4>
+      <ul>
+        <li><span class="mono">RLHyperparameters</span> dataclass</li>
+        <li><span class="mono">TrafficEnvironmentInterface</span> (P2)</li>
+        <li><span class="mono">RLAgentInterface</span> (P3)</li>
+        <li>Zero mock/random AI stubs</li>
+      </ul>
+    </div>
+    <div class="arch-layer">
+      <div class="arch-layer-label">Layer 4 &middot; Persistence</div>
+      <h4>SQLite 3 (WAL Mode)</h4>
+      <ul>
+        <li>9 tables covering Phases 1–6</li>
+        <li>Foreign key enforcement enabled</li>
+        <li>Live PRAGMA integrity check</li>
+        <li>Idempotent baseline seeding</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- Mathematical RL Specification -->
+<section class="card mb-6">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Tabular Q-Learning Mathematical Formulation</h2>
+      <p class="card-subtitle">Design specification implemented in Phase 2 (Environment) and Phase 3 (Agent)</p>
+    </div>
+    {{ status_badge('Specification', 'blue') }}
+  </div>
+
+  <div class="grid grid-2">
+    {% for key, spec in rl_spec.items() %}
+    <div class="formula-card">
+      <div class="fw-600 text-primary">{{ spec.name }}</div>
+      <div class="formula-box">{{ spec.formula }}</div>
+      <p class="text-xs text-secondary">{{ spec.description }}</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Live Flask Route Registry -->
+<section class="card mb-6">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Live Registered Flask Routes</h2>
+      <p class="card-subtitle">Inspected directly from <span class="mono">app.url_map</span> at runtime ({{ routes | length }} endpoints)</p>
+    </div>
+    {{ status_badge('Live Registry', 'green') }}
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>URL Rule</th>
+          <th>Methods</th>
+          <th>Type</th>
+          <th>Endpoint Handler</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in routes %}
+        <tr>
+          <td class="mono text-cyan">{{ r.rule }}</td>
+          <td class="mono text-xs">{{ r.methods | join(', ') }}</td>
+          <td>
+            {% if r.kind == 'REST API' %}
+              {{ status_badge(r.kind, 'blue') }}
+            {% else %}
+              {{ status_badge(r.kind, 'neutral') }}
+            {% endif %}
+          </td>
+          <td class="mono text-xs text-secondary">{{ r.endpoint }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Roadmap Summary -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Six-Phase Delivery Roadmap</h2>
+      <p class="card-subtitle">Incremental implementation milestones for final-year CS evaluation</p>
+    </div>
+  </div>
+  <div class="roadmap-grid">
+    {% for item in roadmap %}
+    <article class="phase-card{% if item.status == 'completed' %} is-completed{% endif %}">
+      <div class="phase-card-head">
+        <span class="phase-num">PHASE {{ item.phase }}</span>
+        {{ status_badge('Completed' if item.status == 'completed' else 'Planned', 'green' if item.status == 'completed' else 'neutral') }}
+      </div>
+      <h3>{{ item.title }}</h3>
+      <p>{{ item.summary }}</p>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

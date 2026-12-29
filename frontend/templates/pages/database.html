@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% from 'components/_macros.html' import stat_card, status_badge %}
+
+{% block title %}Database &amp; Logs{% endblock %}
+{% set page_title = 'SQLite Schema & System Logs' %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Database Inspector &amp; Audit Logs</h1>
+    <p>
+      Live inspection of SQLite tables, column constraints, foreign keys, indexes, and operational
+      audit logs queried directly from <span class="mono text-cyan">{{ schema.database_file }}</span>.
+    </p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn btn-primary" id="btn-integrity-check">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+      Run Integrity Check
+    </button>
+    <button type="button" class="btn btn-secondary" id="btn-refresh-db">
+      Refresh
+    </button>
+  </div>
+</div>
+
+<section class="grid grid-4 mb-6">
+  {{ stat_card('SQLite Engine', schema.sqlite_version, 'WAL mode · Foreign Keys ON', 'green', 'database') }}
+  {{ stat_card('Schema Version', 'v' ~ schema.schema_version, schema.table_count ~ ' initialized tables', 'cyan', 'layers') }}
+  {{ stat_card('Total Rows', schema.total_rows, 'Across all tables', 'blue', 'activity') }}
+  {{ stat_card('DB File Size', schema.file_size_kb ~ ' KB', schema.database_file, 'amber', 'clock') }}
+</section>
+
+<div id="integrity-result" class="callout callout-green mb-6 hidden"></div>
+
+<section class="grid grid-aside-reverse mb-6">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Schema Tables</h2>
+        <p class="card-subtitle">Select a table to inspect columns &amp; keys</p>
+      </div>
+    </div>
+    <div class="table-list-menu" id="schema-table-list">
+      {% for t in schema.tables %}
+      <button type="button" class="schema-table-btn{% if loop.first %} active{% endif %}" data-table-name="{{ t.name }}">
+        <div>
+          <div class="t-name">{{ t.name }}</div>
+          <div class="text-xs text-muted">{{ t.phase }} &middot; {{ t.column_count }} cols</div>
+        </div>
+        <span class="badge badge-neutral mono">{{ t.row_count }}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title mono" id="selected-table-title">{{ schema.tables[0].name if schema.tables else 'No tables' }}</h2>
+        <p class="card-subtitle" id="selected-table-purpose">{{ schema.tables[0].purpose if schema.tables else '' }}</p>
+      </div>
+      <div id="selected-table-badges"></div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Column</th>
+            <th>SQLite Type</th>
+            <th>Nullable</th>
+            <th>Default</th>
+            <th>Keys / Constraints</th>
+          </tr>
+        </thead>
+        <tbody id="schema-columns-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- System Audit Logs -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">System Audit Logs</h2>
+      <p class="card-subtitle">Operational events recorded in <span class="mono">system_logs</span></p>
+    </div>
+    <div class="header-actions">
+      <select class="form-control" id="log-level-filter" aria-label="Filter log level" style="width: auto; min-width: 140px;">
+        <option value="">All Levels</option>
+        <option value="INFO">INFO</option>
+        <option value="WARNING">WARNING</option>
+        <option value="ERROR">ERROR</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Level</th>
+          <th>Module</th>
+          <th>Event</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody id="system-logs-body">
+        {% for log in logs %}
+        <tr>
+          <td class="mono text-xs text-secondary">{{ log.created_at }}</td>
+          <td>
+            {% if log.level == 'ERROR' %}
+              {{ status_badge(log.level, 'red') }}
+            {% elif log.level == 'WARNING' %}
+              {{ status_badge(log.level, 'amber') }}
+            {% else %}
+              {{ status_badge(log.level, 'cyan') }}
+            {% endif %}
+          </td>
+          <td class="mono text-xs">{{ log.module }}</td>
+          <td class="fw-600">{{ log.event }}</td>
+          <td class="text-secondary text-xs">{{ log.details }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="text-muted" style="text-align:center;padding:1.5rem;">No log entries found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script id="schema-json-data" type="application/json">{{ schema.tables | tojson }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/database.js') }}"></script>
+{% endblock %}

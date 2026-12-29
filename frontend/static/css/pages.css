@@ -1,0 +1,381 @@
+/* ==========================================================================
+   Page-Specific Layout Styles
+   ========================================================================== */
+
+/* Overview Hero Strip */
+.hero-banner {
+  position: relative;
+  overflow: hidden;
+  padding: var(--sp-6);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-default);
+  background:
+    radial-gradient(ellipse 520px 260px at 92% 20%, rgba(34, 211, 238, 0.16), transparent 70%),
+    linear-gradient(135deg, rgba(13, 27, 56, 0.96) 0%, rgba(8, 16, 34, 0.98) 100%);
+  box-shadow: var(--shadow-md), var(--shadow-glow-cyan);
+  margin-bottom: var(--sp-6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-6);
+  flex-wrap: wrap;
+}
+
+.hero-content {
+  max-width: 720px;
+}
+
+.hero-title {
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.22;
+  margin-top: var(--sp-3);
+}
+
+.hero-desc {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  margin-top: var(--sp-2);
+}
+
+.hero-actions {
+  display: flex;
+  gap: var(--sp-3);
+  margin-top: var(--sp-5);
+  flex-wrap: wrap;
+}
+
+/* Signal Phase Reference Schematic */
+.schematic-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.intersection-svg {
+  width: 100%;
+  max-width: 310px;
+  height: auto;
+  border-radius: var(--radius-md);
+  background: #060c18;
+  border: 1px solid var(--border-subtle);
+}
+
+.svg-lamp {
+  transition: fill 260ms ease, opacity 260ms ease;
+}
+
+.phase-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+/* Chart Containers */
+.chart-box {
+  position: relative;
+  height: 270px;
+  width: 100%;
+}
+
+/* Roadmap Timeline Grid */
+.roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+
+.phase-card {
+  border-radius: var(--radius-lg);
+  padding: var(--sp-5);
+  background: rgba(10, 19, 38, 0.85);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.phase-card:hover {
+  border-color: var(--border-default);
+  transform: translateY(-2px);
+}
+
+.phase-card.is-completed {
+  border-color: rgba(16, 185, 129, 0.42);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.08) 0%, rgba(10, 19, 38, 0.92) 100%);
+}
+
+.phase-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.phase-num {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  letter-spacing: 0.05em;
+}
+
+.phase-card h3 {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.phase-card p {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.phase-deliverables {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.phase-card.is-completed .phase-deliverables {
+  color: var(--text-secondary);
+}
+
+@media (max-width: 1120px) {
+  .roadmap-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .roadmap-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Intersection Profile Cards */
+.intersection-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.intersection-card.is-active {
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.08);
+}
+
+.approach-matrix {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.approach-chip {
+  text-align: center;
+  padding: 0.5rem 0.35rem;
+  border-radius: var(--radius-sm);
+  background: rgba(7, 14, 29, 0.78);
+  border: 1px solid var(--border-subtle);
+}
+
+.approach-chip .dir {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.approach-chip .val {
+  font-family: var(--font-mono);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  margin-top: 2px;
+}
+
+.timing-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  padding-top: var(--sp-3);
+  border-top: 1px solid rgba(148, 163, 184, 0.09);
+}
+
+/* Database Schema Explorer */
+.table-list-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.schema-table-btn {
+  width: 100%;
+  text-align: left;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: rgba(7, 14, 29, 0.6);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  transition: all var(--transition-fast);
+  font-family: var(--font-sans);
+}
+
+.schema-table-btn:hover {
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.schema-table-btn.active {
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.18), rgba(34, 211, 238, 0.08));
+  border-color: var(--accent-cyan);
+  color: var(--text-primary);
+}
+
+.schema-table-btn .t-name {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* Architecture Flow Diagram */
+.arch-layers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+
+.arch-layer {
+  padding: var(--sp-4);
+  border-radius: var(--radius-md);
+  background: rgba(7, 14, 29, 0.75);
+  border: 1px solid var(--border-default);
+  position: relative;
+}
+
+.arch-layer-label {
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-cyan);
+  font-weight: 700;
+  margin-bottom: var(--sp-2);
+}
+
+.arch-layer h4 {
+  font-size: 0.96rem;
+  margin-bottom: var(--sp-2);
+}
+
+.arch-layer ul {
+  margin: 0;
+  padding-left: 1rem;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+@media (max-width: 1080px) {
+  .arch-layers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .arch-layers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Formula Block */
+.formula-card {
+  padding: var(--sp-4);
+  border-radius: var(--radius-md);
+  background: rgba(7, 14, 29, 0.72);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.formula-box {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  color: var(--accent-cyan);
+  background: rgba(34, 211, 238, 0.06);
+  border: 1px solid rgba(34, 211, 238, 0.18);
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+}
+
+/* Error Pages */
+.error-wrap {
+  min-height: 62vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.error-card {
+  max-width: 520px;
+  text-align: center;
+  padding: var(--sp-8);
+}
+
+.error-code {
+  font-family: var(--font-mono);
+  font-size: 3.5rem;
+  font-weight: 700;
+  background: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  line-height: 1;
+}
+
+/* Responsive Benchmark Form Grid (Comparison Page) */
+.cmp-form-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--sp-4);
+  align-items: end;
+}
+
+@media (max-width: 1120px) {
+  .cmp-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 580px) {
+  .cmp-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

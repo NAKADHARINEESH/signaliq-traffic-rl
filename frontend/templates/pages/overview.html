@@ -1,0 +1,350 @@
+{% extends 'base.html' %}
+{% from 'components/_macros.html' import stat_card, status_badge %}
+
+{% block title %}System Overview{% endblock %}
+{% set page_title = 'System Overview' %}
+
+{% block content %}
+<section class="hero-banner animate-in">
+  <div class="hero-content">
+    {{ status_badge('Phase 6 Complete · Production Ready', 'green', true) }}
+    <h1 class="hero-title">{{ app_meta.title }}</h1>
+    <p class="hero-desc">
+      Modular full-stack smart-city traffic operations platform built with Flask, SQLite, NumPy,
+      and Chart.js. This Phase {{ app_meta.phase }} workspace verifies real database persistence,
+      authenticated operator access, intersection geometry, and validated Q-Learning hyperparameter
+      configuration with a genuine NumPy tabular Q-Learning agent and live intersection control.
+    </p>
+    <div class="hero-actions">
+      <a href="{{ url_for('main.simulation') }}" class="btn btn-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Open Live Simulation
+      </a>
+      <a href="{{ url_for('main.rl_training') }}" class="btn btn-secondary">
+        Train Q-Learning Agent
+      </a>
+      <a href="{{ url_for('main.settings') }}" class="btn btn-ghost">
+        RL Settings
+      </a>
+    </div>
+  </div>
+
+  <div class="kv-list" style="flex: 0 1 255px; width: 100%; max-width: 300px; background: rgba(6, 11, 22, 0.55); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.75rem 1rem;">
+    <div class="kv-row">
+      <span class="kv-key">Python</span>
+      <span class="kv-val">{{ runtime.python_version }}</span>
+    </div>
+    <div class="kv-row">
+      <span class="kv-key">Flask</span>
+      <span class="kv-val">{{ runtime.flask_version }}</span>
+    </div>
+    <div class="kv-row">
+      <span class="kv-key">NumPy</span>
+      <span class="kv-val">{{ runtime.numpy_version }}</span>
+    </div>
+    <div class="kv-row">
+      <span class="kv-key">SQLite</span>
+      <span class="kv-val">{{ schema.sqlite_version }}</span>
+    </div>
+    <div class="kv-row">
+      <span class="kv-key">Environment</span>
+      <span class="kv-val text-cyan">{{ runtime.environment }}</span>
+    </div>
+  </div>
+</section>
+
+<!-- Live Operational KPIs (100% Connected to Simulation + SQLite) -->
+<section class="grid grid-4 mb-6">
+  {{ stat_card(
+    'Total Vehicles Processed',
+    live_sim.metrics.total_cleared if live_sim else 0,
+    ('Spawned: ' ~ live_sim.metrics.total_spawned ~ ' · Active: ' ~ live_sim.metrics.total_active) if live_sim else 'No active simulation',
+    'cyan',
+    'activity',
+    'delay-1'
+  ) }}
+  {{ stat_card(
+    'Average Waiting Time',
+    ('%.2fs' | format(live_sim.metrics.avg_wait_time_sec)) if live_sim else '0.00s',
+    'Live simulation mean wait',
+    'amber',
+    'clock',
+    'delay-2'
+  ) }}
+  {{ stat_card(
+    'Average Queue Length',
+    live_sim.metrics.total_queue if live_sim else 0,
+    'Current vehicles queued across N/S/E/W',
+    'red',
+    'intersection',
+    'delay-3'
+  ) }}
+  {{ stat_card(
+    'Traffic Throughput',
+    ('%.1f/m' | format(live_throughput)),
+    'Vehicles cleared per minute',
+    'green',
+    'layers',
+    'delay-4'
+  ) }}
+</section>
+
+<!-- Live Control Status Strip -->
+<section class="grid grid-3 mb-6">
+  <div class="card">
+    <div class="text-xs text-muted fw-600 mb-2" style="text-transform:uppercase;letter-spacing:0.06em;">Current Active Signal</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+      <span class="mono fw-700 text-cyan" style="font-size:1.15rem;">{{ live_sim.phase.name if live_sim else 'NS_GREEN' }}</span>
+      <span class="mono text-xs text-secondary">{{ (live_sim.phase.remaining_sec ~ 's left') if live_sim else '—' }}</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="text-xs text-muted fw-600 mb-2" style="text-transform:uppercase;letter-spacing:0.06em;">AI Agent Status</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+      {% if active_model %}
+        {{ status_badge('Trained (' ~ active_model.state_count ~ ' states)', 'green', true) }}
+      {% else %}
+        {{ status_badge('Untrained', 'neutral') }}
+      {% endif %}
+      <a href="{{ url_for('main.rl_training') }}" class="text-xs">Manage &rarr;</a>
+    </div>
+  </div>
+  <div class="card">
+    <div class="text-xs text-muted fw-600 mb-2" style="text-transform:uppercase;letter-spacing:0.06em;">Simulation Status</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+      {% if live_sim and live_sim.running %}
+        {{ status_badge('Running (' ~ live_sim.sim_time_sec ~ 's)', 'green', true) }}
+      {% elif live_sim and live_sim.step_count > 0 %}
+        {{ status_badge('Paused (' ~ live_sim.sim_time_sec ~ 's)', 'amber') }}
+      {% else %}
+        {{ status_badge('Ready', 'neutral') }}
+      {% endif %}
+      <a href="{{ url_for('main.simulation') }}" class="text-xs">Open &rarr;</a>
+    </div>
+  </div>
+</section>
+
+<!-- Live SQLite KPIs (100% Real Data) -->
+<section class="grid grid-4 mb-6">
+  {{ stat_card(
+    'SQLite Tables',
+    schema.table_count,
+    schema.total_rows ~ ' stored rows · ' ~ schema.file_size_kb ~ ' KB on disk',
+    'green',
+    'database',
+    'delay-1'
+  ) }}
+  {{ stat_card(
+    'Intersections',
+    intersection_count,
+    ('Active: ' ~ active_intersection.code) if active_intersection else 'None configured',
+    'cyan',
+    'intersection',
+    'delay-2'
+  ) }}
+  {{ stat_card(
+    'RL Training Runs',
+    pipeline_counts.training_sessions,
+    'Real Q-Learning sessions stored in SQLite',
+    'blue',
+    'brain',
+    'delay-3'
+  ) }}
+  {{ stat_card(
+    'Comparisons',
+    comparison_count,
+    'Fair paired-seed benchmarks in SQLite',
+    'amber',
+    'clock',
+    'delay-4'
+  ) }}
+</section>
+
+<!-- Signal Timing Chart + Architectural Intersection Schematic -->
+<section class="grid grid-aside mb-6">
+  <div class="card animate-in">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Active Intersection Timing Constraints</h2>
+        <p class="card-subtitle">
+          Real configured signal phase durations (seconds) stored in SQLite for
+          <span class="mono text-cyan">{{ active_intersection.code if active_intersection else 'N/A' }}</span>
+        </p>
+      </div>
+      {{ status_badge('Chart.js Verified', 'cyan') }}
+    </div>
+    <div class="chart-box">
+      <canvas
+        id="timingConstraintsChart"
+        data-min-green="{{ active_intersection.min_green_sec if active_intersection else 10 }}"
+        data-max-green="{{ active_intersection.max_green_sec if active_intersection else 60 }}"
+        data-yellow="{{ active_intersection.yellow_sec if active_intersection else 3 }}"
+        data-all-red="{{ active_intersection.all_red_sec if active_intersection else 2 }}"
+        data-step="{{ settings.get('sim_step_duration_sec', 5) }}"
+      ></canvas>
+    </div>
+    <p class="text-xs text-muted mt-4">
+      Values reflect persisted SQLite configuration. Visit
+      <a href="{{ url_for('main.analytics') }}">Traffic Analytics</a> for real Q-Learning convergence
+      charts and <a href="{{ url_for('main.comparison') }}">Performance Comparison</a> for paired benchmarks.
+    </p>
+  </div>
+
+  <div class="card animate-in">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Signal Phase Reference Diagram</h2>
+        <p class="card-subtitle">Architectural state visualization (not live traffic telemetry)</p>
+      </div>
+      <div class="signal-mini" id="phase-status-lamps" aria-label="Reference signal state">
+        <span class="lamp red"></span>
+        <span class="lamp amber"></span>
+        <span class="lamp green on"></span>
+      </div>
+    </div>
+
+    <div class="schematic-wrap">
+      <svg class="intersection-svg" viewBox="0 0 280 280" role="img" aria-label="Four-way signalized intersection phase reference">
+        <!-- Background Grid -->
+        <rect width="280" height="280" fill="#060c18"/>
+        <!-- Roads -->
+        <rect x="102" y="0" width="76" height="280" fill="#111d36"/>
+        <rect x="0" y="102" width="280" height="76" fill="#111d36"/>
+        <!-- Road Borders -->
+        <line x1="102" y1="0" x2="102" y2="102" stroke="#334155" stroke-width="2"/>
+        <line x1="178" y1="0" x2="178" y2="102" stroke="#334155" stroke-width="2"/>
+        <line x1="102" y1="178" x2="102" y2="280" stroke="#334155" stroke-width="2"/>
+        <line x1="178" y1="178" x2="178" y2="280" stroke="#334155" stroke-width="2"/>
+        <line x1="0" y1="102" x2="102" y2="102" stroke="#334155" stroke-width="2"/>
+        <line x1="178" y1="102" x2="280" y2="102" stroke="#334155" stroke-width="2"/>
+        <line x1="0" y1="178" x2="102" y2="178" stroke="#334155" stroke-width="2"/>
+        <line x1="178" y1="178" x2="280" y2="178" stroke="#334155" stroke-width="2"/>
+        <!-- Dashed Centerlines -->
+        <line x1="140" y1="0" x2="140" y2="96" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="8 8"/>
+        <line x1="140" y1="184" x2="140" y2="280" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="8 8"/>
+        <line x1="0" y1="140" x2="96" y2="140" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="8 8"/>
+        <line x1="184" y1="140" x2="280" y2="140" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="8 8"/>
+        <!-- Stop Lines -->
+        <line x1="104" y1="96" x2="176" y2="96" stroke="#cbd5e1" stroke-width="3"/>
+        <line x1="104" y1="184" x2="176" y2="184" stroke="#cbd5e1" stroke-width="3"/>
+        <line x1="96" y1="104" x2="96" y2="176" stroke="#cbd5e1" stroke-width="3"/>
+        <line x1="184" y1="104" x2="184" y2="176" stroke="#cbd5e1" stroke-width="3"/>
+        <!-- Center Box -->
+        <rect x="108" y="108" width="64" height="64" rx="6" fill="none" stroke="#22d3ee" stroke-opacity="0.22" stroke-dasharray="4 4"/>
+        <!-- Signal Heads -->
+        <!-- North -->
+        <rect x="80" y="64" width="16" height="30" rx="4" fill="#040812" stroke="#475569"/>
+        <circle id="lamp-ns-n" class="svg-lamp" cx="88" cy="79" r="5" fill="#10b981"/>
+        <!-- South -->
+        <rect x="184" y="186" width="16" height="30" rx="4" fill="#040812" stroke="#475569"/>
+        <circle id="lamp-ns-s" class="svg-lamp" cx="192" cy="201" r="5" fill="#10b981"/>
+        <!-- West -->
+        <rect x="64" y="184" width="30" height="16" rx="4" fill="#040812" stroke="#475569"/>
+        <circle id="lamp-ew-w" class="svg-lamp" cx="79" cy="192" r="5" fill="#ef4444"/>
+        <!-- East -->
+        <rect x="186" y="80" width="30" height="16" rx="4" fill="#040812" stroke="#475569"/>
+        <circle id="lamp-ew-e" class="svg-lamp" cx="201" cy="88" r="5" fill="#ef4444"/>
+        <!-- Approach Labels -->
+        <text x="140" y="24" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="JetBrains Mono, monospace">N ({{ active_intersection.lanes_north if active_intersection else 2 }}L)</text>
+        <text x="140" y="264" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="JetBrains Mono, monospace">S ({{ active_intersection.lanes_south if active_intersection else 2 }}L)</text>
+        <text x="26" y="144" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="JetBrains Mono, monospace">W ({{ active_intersection.lanes_west if active_intersection else 2 }}L)</text>
+        <text x="254" y="144" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="JetBrains Mono, monospace">E ({{ active_intersection.lanes_east if active_intersection else 2 }}L)</text>
+      </svg>
+
+      <div class="phase-legend">
+        <span>Active Phase Demo: <strong id="phase-label" class="mono text-green">NS_GREEN</strong></span>
+        <button type="button" class="btn btn-secondary btn-sm" id="toggle-phase-btn">Step Phase</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Active Hyperparameter Snapshot & Active Intersection Summary -->
+<section class="grid grid-2 mb-6">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Configured Q-Learning Hyperparameters</h2>
+        <p class="card-subtitle">Live values loaded from SQLite <span class="mono">system_settings</span></p>
+      </div>
+      <a href="{{ url_for('main.settings') }}" class="btn btn-ghost btn-sm">Edit</a>
+    </div>
+    <div class="kv-list">
+      <div class="kv-row">
+        <span class="kv-key">Learning Rate (&alpha;)</span>
+        <span class="kv-val text-cyan">{{ settings.get('rl_alpha', 0.10) }}</span>
+      </div>
+      <div class="kv-row">
+        <span class="kv-key">Discount Factor (&gamma;)</span>
+        <span class="kv-val text-cyan">{{ settings.get('rl_gamma', 0.95) }}</span>
+      </div>
+      <div class="kv-row">
+        <span class="kv-key">Exploration Schedule (&epsilon;)</span>
+        <span class="kv-val">{{ settings.get('rl_epsilon_start', 1.0) }} &rarr; {{ settings.get('rl_epsilon_end', 0.05) }} (decay {{ settings.get('rl_epsilon_decay', 0.995) }})</span>
+      </div>
+      <div class="kv-row">
+        <span class="kv-key">Default Episodes &times; Steps</span>
+        <span class="kv-val">{{ settings.get('rl_default_episodes', 200) }} ep &times; {{ settings.get('sim_episode_steps', 120) }} steps</span>
+      </div>
+      <div class="kv-row">
+        <span class="kv-key">Reward Weights (Wait / Switch)</span>
+        <span class="kv-val">-{{ settings.get('reward_wait_penalty', 1.0) }} / -{{ settings.get('reward_switch_penalty', 2.0) }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">SQLite Persistence Readiness</h2>
+        <p class="card-subtitle">Table row distribution (real counts only)</p>
+      </div>
+      <a href="{{ url_for('main.database') }}" class="btn btn-ghost btn-sm">Inspect DB</a>
+    </div>
+    <div class="chart-box" style="height: 220px;">
+      <canvas
+        id="dbTablesChart"
+        data-labels='{{ schema.tables | map(attribute="name") | list | tojson }}'
+        data-counts='{{ schema.tables | map(attribute="row_count") | list | tojson }}'
+      ></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- 6-Phase Roadmap -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Six-Phase Development Architecture</h2>
+      <p class="card-subtitle">Clean incremental delivery from foundation to multi-scenario RL evaluation</p>
+    </div>
+    {{ status_badge(completed_phases ~ ' / ' ~ total_phases ~ ' Completed', 'green') }}
+  </div>
+
+  <div class="roadmap-grid">
+    {% for item in roadmap %}
+    <article class="phase-card{% if item.status == 'completed' %} is-completed{% endif %}">
+      <div class="phase-card-head">
+        <span class="phase-num">PHASE {{ item.phase }}</span>
+        {% if item.status == 'completed' %}
+          {{ status_badge('Completed', 'green') }}
+        {% else %}
+          {{ status_badge('Planned', 'neutral') }}
+        {% endif %}
+      </div>
+      <h3>{{ item.title }}</h3>
+      <p>{{ item.summary }}</p>
+      <ul class="phase-deliverables">
+        {% for d in item.deliverables %}
+        <li>{{ d }}</li>
+        {% endfor %}
+      </ul>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/overview.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,347 @@
+{% extends 'base.html' %}
+{% from 'components/_macros.html' import stat_card, status_badge %}
+
+{% block title %}Q-Learning Training{% endblock %}
+{% set page_title = 'Q-Learning Training Console' %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;" class="mb-2">
+      {{ status_badge('Phase 4 · Tabular Q-Learning (NumPy)', 'cyan') }}
+      {{ status_badge('Training Results (Off-line Multi-Episode)', 'blue') }}
+    </div>
+    <h1>Reinforcement Learning Agent Training</h1>
+    <p>
+      Train a genuine tabular Q-Learning agent using the standard Bellman update
+      <span class="mono text-cyan">Q(s,a) &larr; Q(s,a) + &alpha;[r + &gamma;&middot;max Q(s',a') &minus; Q(s,a)]</span>.
+      Learned Q-tables are persisted as <span class="mono">.npz</span> artifacts and can control the
+      live <a href="{{ url_for('main.simulation') }}">Traffic Simulation</a>.
+    </p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('main.simulation') }}" class="btn btn-secondary">
+      Open Live Simulation &rarr;
+    </a>
+  </div>
+</div>
+
+<!-- Active Model Status KPIs -->
+<section class="grid grid-4 mb-6">
+  {{ stat_card(
+    'Learned States',
+    rl_status.q_summary.state_count if rl_status.q_summary else 0,
+    'Discretized (N,S,E,W,phase) tuples',
+    'cyan',
+    'brain'
+  ) }}
+  {{ stat_card(
+    'Q-Table Updates',
+    rl_status.q_summary.total_updates if rl_status.q_summary else 0,
+    'Cumulative Bellman updates',
+    'green',
+    'activity'
+  ) }}
+  {{ stat_card(
+    'Non-Zero Q Entries',
+    rl_status.q_summary.non_zero_entries if rl_status.q_summary else 0,
+    'Updated from real experience',
+    'blue',
+    'layers'
+  ) }}
+  {{ stat_card(
+    'Final Epsilon (ε)',
+    ('%.4f' | format(rl_status.q_summary.epsilon)) if rl_status.q_summary else '—',
+    'Current exploration rate',
+    'amber',
+    'clock'
+  ) }}
+</section>
+
+<!-- Training Form + Safety Contract -->
+<section class="grid grid-aside mb-6" style="align-items:start;">
+  <form class="card" id="rl-train-form">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Configure &amp; Train Q-Learning Agent</h2>
+        <p class="card-subtitle">All episodes run through <span class="mono">TrafficSignalRLEnv</span> and persist into SQLite</p>
+      </div>
+      <span id="rl-model-badge" class="badge {% if rl_status.has_trained_model %}badge-green{% else %}badge-neutral{% endif %}">
+        <span class="status-dot{% if rl_status.has_trained_model %} pulse{% endif %}"></span>
+        {% if rl_status.has_trained_model %}Model Ready{% else %}Untrained{% endif %}
+      </span>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="rl-scenario">Traffic Scenario</label>
+        <select id="rl-scenario" class="form-control">
+          {% for key, sc in rl_status.scenarios.items() %}
+          <option value="{{ key }}" {% if key == 'rush_hour' %}selected{% endif %}>{{ sc.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rl-episodes">Training Episodes</label>
+        <input type="number" id="rl-episodes" class="form-control mono" min="10" max="500" value="120">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rl-alpha">Learning Rate (&alpha;)</label>
+        <input type="number" id="rl-alpha" class="form-control mono" min="0.01" max="1" step="0.01" value="0.15">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rl-gamma">Discount Factor (&gamma;)</label>
+        <input type="number" id="rl-gamma" class="form-control mono" min="0" max="0.99" step="0.01" value="0.90">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rl-eps-start">Epsilon Start (&epsilon;&#8320;)</label>
+        <input type="number" id="rl-eps-start" class="form-control mono" min="0" max="1" step="0.05" value="1.00">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rl-eps-end">Epsilon Min (&epsilon;<sub>min</sub>)</label>
+        <input type="number" id="rl-eps-end" class="form-control mono" min="0" max="0.5" step="0.01" value="0.05">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rl-eps-decay">Epsilon Decay</label>
+        <input type="number" id="rl-eps-decay" class="form-control mono" min="0.8" max="0.999" step="0.001" value="0.965">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rl-seed">Random Seed (Reproducible)</label>
+        <input type="number" id="rl-seed" class="form-control mono" value="42">
+      </div>
+    </div>
+
+    <div class="header-actions mt-6">
+      <button type="submit" class="btn btn-primary" id="btn-rl-train">
+        Start Training
+      </button>
+      <button type="button" class="btn btn-secondary" id="btn-rl-stop" disabled>
+        Stop Training
+      </button>
+      <button type="button" class="btn btn-secondary" id="btn-rl-evaluate" {% if not rl_status.has_trained_model %}disabled{% endif %}>
+        Test Policy vs Fixed-Time
+      </button>
+      <button type="button" class="btn btn-danger" id="btn-rl-reset" {% if not rl_status.has_trained_model %}disabled{% endif %}>
+        Reset Training
+      </button>
+    </div>
+
+    <!-- Live Training Progress Panel -->
+    <div class="mt-4" id="rl-live-progress-box" style="padding:0.9rem 1rem;border-radius:var(--radius-md);background:rgba(6,11,22,0.72);border:1px solid var(--border-subtle);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;" class="mb-2">
+        <span class="text-xs fw-600 text-secondary">LEARNING PROGRESS</span>
+        <span class="mono text-xs text-cyan" id="rl-progress-text">Episode 0 / 0 (0%)</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="rl-progress-bar" style="width: 0%;"></div>
+      </div>
+      <div class="grid grid-3 mt-3" style="gap:0.5rem;">
+        <div class="approach-chip" style="padding:0.45rem;">
+          <div class="dir">Current Reward</div>
+          <div class="val text-cyan" id="rl-live-reward" style="font-size:0.95rem;">&mdash;</div>
+        </div>
+        <div class="approach-chip" style="padding:0.45rem;">
+          <div class="dir">Cumulative Reward</div>
+          <div class="val text-green" id="rl-live-cum-reward" style="font-size:0.95rem;">&mdash;</div>
+        </div>
+        <div class="approach-chip" style="padding:0.45rem;">
+          <div class="dir">Live Epsilon (&epsilon;)</div>
+          <div class="val text-amber" id="rl-live-epsilon" style="font-size:0.95rem;">&mdash;</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="rl-progress-banner" class="callout mt-4 hidden"></div>
+  </form>
+
+  <!-- Safe Action Space & Reward Spec -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Safe RL Action Space &amp; Reward</h2>
+        <p class="card-subtitle">Hard constraints the agent cannot bypass</p>
+      </div>
+    </div>
+    <div class="table-wrap mb-4">
+      <table class="data-table">
+        <thead>
+          <tr><th>Action</th><th>Signal Phase</th><th>Green</th></tr>
+        </thead>
+        <tbody>
+          {% for a in rl_status.actions %}
+          <tr>
+            <td class="mono text-cyan">A{{ a.index }}</td>
+            <td class="mono text-xs">{{ a.phase }}</td>
+            <td class="mono">{{ a.green_sec }}s</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="formula-card">
+      <div class="text-xs fw-600 text-primary">Reward Function (Per Decision Step)</div>
+      <div class="formula-box" style="font-size:0.78rem;">r = +2.0&middot;cleared &minus; w<sub>wait</sub>&middot;(wait/10) &minus; 0.5&middot;avg_q &minus; w<sub>switch</sub>&middot;&#120793;[switch]</div>
+      <p class="text-xs text-muted">
+        Conflicting approaches (NS &amp; EW) never share green. Switching always executes mandatory
+        yellow + all-red clearance. Anti-starvation cap forces switching after 60s max consecutive green.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- Policy Evaluation vs Fixed-Time (Hidden until run) -->
+<section class="card mb-6 hidden" id="eval-results-card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Unseen-Seed Policy Evaluation: Q-Learning vs Fixed-Time</h2>
+      <p class="card-subtitle" id="eval-subtitle">Evaluated greedily (&epsilon; = 0) on identical traffic demand seeds</p>
+    </div>
+    {{ status_badge('Paired-Seed Test', 'green') }}
+  </div>
+  <div class="grid grid-3 mb-4" id="eval-summary-grid"></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Controller</th>
+          <th>Avg Reward</th>
+          <th>Avg Wait (s)</th>
+          <th>Avg Queue</th>
+          <th>Avg Cleared</th>
+          <th>Avg Switches</th>
+        </tr>
+      </thead>
+      <tbody id="eval-table-body"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Training Charts -->
+<section class="grid grid-2 mb-6">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Episode Reward Learning Curve</h2>
+        <p class="card-subtitle">Real total reward per training episode (off-line)</p>
+      </div>
+    </div>
+    <div class="chart-box" style="height:260px;">
+      <canvas id="rlRewardChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Exploration Rate (&epsilon;) &amp; Wait Time</h2>
+        <p class="card-subtitle">Decay schedule paired with episode average waiting time</p>
+      </div>
+    </div>
+    <div class="chart-box" style="height:260px;">
+      <canvas id="rlEpsilonChart"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- Bellman Update Proof Trace -->
+<section class="card mb-6 hidden" id="update-trace-card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Verified Q-Table Bellman Update Proof</h2>
+      <p class="card-subtitle">Actual numeric transitions recorded directly from the training loop</p>
+    </div>
+  </div>
+  <div class="grid grid-2" id="update-trace-grid"></div>
+</section>
+
+<!-- Learned Q-Table Inspector -->
+<section class="card mb-6">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Learned Q-Table Inspector (Top Visited States)</h2>
+      <p class="card-subtitle">Exact NumPy Q-values persisted in <span class="mono">data/models/*.npz</span></p>
+    </div>
+    <span class="mono text-xs text-muted" id="qtable-artifact-label">
+      {% if rl_status.active_model %}{{ rl_status.active_model.label }}{% else %}No active artifact{% endif %}
+    </span>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>State (N, S, E, W | Phase)</th>
+          <th>Visits</th>
+          <th>NS_10s</th>
+          <th>NS_20s</th>
+          <th>NS_30s</th>
+          <th>EW_10s</th>
+          <th>EW_20s</th>
+          <th>EW_30s</th>
+          <th>Greedy Best</th>
+        </tr>
+      </thead>
+      <tbody id="qtable-body">
+        <tr>
+          <td colspan="9" class="text-muted" style="text-align:center;padding:1.5rem;">
+            Train the agent to populate and inspect real Q-values.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Training Sessions History -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">SQLite Training Session History</h2>
+      <p class="card-subtitle">Recorded in <span class="mono">training_sessions</span> &amp; <span class="mono">training_episodes</span></p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Session</th>
+          <th>Scenario</th>
+          <th>Episodes</th>
+          <th>&alpha; / &gamma;</th>
+          <th>Seed</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="sessions-body">
+        {% for s in rl_status.sessions %}
+        <tr>
+          <td class="fw-600">{{ s.name }}</td>
+          <td><span class="badge badge-neutral">{{ s.scenario_name }}</span></td>
+          <td class="mono">{{ s.episodes_completed }} / {{ s.total_episodes }}</td>
+          <td class="mono text-xs">{{ s.alpha }} / {{ s.gamma }}</td>
+          <td class="mono text-xs">{{ s.random_seed }}</td>
+          <td>
+            {% if s.is_active_model %}
+              {{ status_badge('Active Model', 'green') }}
+            {% else %}
+              {{ status_badge(s.status | title, 'blue') }}
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="text-muted" style="text-align:center;padding:1.4rem;">
+            No training sessions executed yet.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script id="rl-initial-status" type="application/json">{{ rl_status | tojson }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/rl_training.js') }}"></script>
+{% endblock %}

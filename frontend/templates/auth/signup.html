@@ -1,0 +1,132 @@
+{% extends 'auth_base.html' %}
+
+{% block title %}Create Account{% endblock %}
+
+{% block auth_content %}
+<div class="auth-card-header">
+  <h1>Create Operator Account</h1>
+  <p>Register to manage intersections, RL settings, and simulation runs.</p>
+</div>
+
+<form method="POST" action="{{ url_for('auth.signup') }}" class="auth-form" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="form-group">
+    <label class="form-label" for="full_name">Full Name</label>
+    <div class="input-wrap">
+      <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <input
+        type="text"
+        id="full_name"
+        name="full_name"
+        class="form-control{% if errors.get('full_name') %} is-invalid{% endif %}"
+        value="{{ form_data.full_name }}"
+        placeholder="Harish Kumar"
+        autocomplete="name"
+        required
+      >
+    </div>
+    {% if errors.get('full_name') %}
+    <span class="form-error">{{ errors['full_name'] }}</span>
+    {% endif %}
+  </div>
+
+  <div class="form-group">
+    <label class="form-label" for="email">Email Address</label>
+    <div class="input-wrap">
+      <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+      <input
+        type="email"
+        id="email"
+        name="email"
+        class="form-control{% if errors.get('email') %} is-invalid{% endif %}"
+        value="{{ form_data.email }}"
+        placeholder="you@example.com"
+        autocomplete="email"
+        required
+      >
+    </div>
+    {% if errors.get('email') %}
+    <span class="form-error">{{ errors['email'] }}</span>
+    {% endif %}
+  </div>
+
+  <div class="form-group">
+    <label class="form-label" for="password">Password</label>
+    <div class="input-wrap has-toggle">
+      <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <input
+        type="password"
+        id="password"
+        name="password"
+        data-strength-input
+        class="form-control{% if errors.get('password') %} is-invalid{% endif %}"
+        placeholder="Create a strong password"
+        autocomplete="new-password"
+        required
+      >
+      <button type="button" class="password-toggle" data-toggle-password="password" aria-label="Show password" aria-pressed="false">
+        <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg class="icon-eye-off hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+      </button>
+    </div>
+
+    <div class="strength-meter" aria-live="polite">
+      <div class="strength-bars" id="strength-bars" data-level="0">
+        <div class="strength-bar"></div>
+        <div class="strength-bar"></div>
+        <div class="strength-bar"></div>
+        <div class="strength-bar"></div>
+      </div>
+      <div class="strength-row">
+        <span class="text-muted">Password strength</span>
+        <span id="strength-label" class="fw-600 text-muted">Enter password</span>
+      </div>
+      <ul class="strength-reqs">
+        <li id="req-length" data-label="8+ characters">&#9675; 8+ characters</li>
+        <li id="req-upper" data-label="Uppercase letter">&#9675; Uppercase letter</li>
+        <li id="req-lower" data-label="Lowercase letter">&#9675; Lowercase letter</li>
+        <li id="req-number" data-label="Number (0–9)">&#9675; Number (0–9)</li>
+      </ul>
+    </div>
+    {% if errors.get('password') %}
+    <span class="form-error">{{ errors['password'] }}</span>
+    {% endif %}
+  </div>
+
+  <div class="form-group">
+    <label class="form-label" for="confirm_password">Confirm Password</label>
+    <div class="input-wrap has-toggle">
+      <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+      <input
+        type="password"
+        id="confirm_password"
+        name="confirm_password"
+        class="form-control{% if errors.get('confirm_password') %} is-invalid{% endif %}"
+        placeholder="Re-enter your password"
+        autocomplete="new-password"
+        required
+      >
+      <button type="button" class="password-toggle" data-toggle-password="confirm_password" aria-label="Show confirm password" aria-pressed="false">
+        <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg class="icon-eye-off hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+      </button>
+    </div>
+    <span class="form-hint" id="confirm-match-hint"></span>
+    {% if errors.get('confirm_password') %}
+    <span class="form-error">{{ errors['confirm_password'] }}</span>
+    {% endif %}
+  </div>
+
+  <button type="submit" class="btn btn-primary auth-submit">
+    Create Account
+  </button>
+</form>
+
+<div class="auth-divider">Already Registered?</div>
+
+<p class="auth-footer-link">
+  Already have an account?
+  <a href="{{ url_for('auth.login') }}">Sign in instead</a>
+</p>
+{% endblock %}

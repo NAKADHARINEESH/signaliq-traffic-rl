@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+{% from 'components/_macros.html' import stat_card, status_badge %}
+
+{% block title %}Reports{% endblock %}
+{% set page_title = 'Reports & CSV Export' %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;" class="mb-2">
+      {{ status_badge('Phase 5 · Verified Export', 'green') }}
+      <span class="mono text-xs text-muted">Generated: {{ generated_at }}</span>
+    </div>
+    <h1>System Reports &amp; Data Export</h1>
+    <p>
+      Consolidated summary of real simulation snapshots, Q-Learning training sessions,
+      and paired Fixed-Time vs. RL performance comparisons ready for CSV export or printing.
+    </p>
+  </div>
+  <div class="header-actions no-print">
+    <button type="button" class="btn btn-secondary" onclick="window.print()">Print Summary</button>
+    <a href="{{ url_for('api.api_reports_export_csv') }}" class="btn btn-primary">
+      Export CSV Report
+    </a>
+  </div>
+</div>
+
+<!-- Executive Summary KPIs -->
+<section class="grid grid-4 mb-6">
+  {{ stat_card('Saved Sim Runs', sim_runs | length, 'SQLite simulation_runs', 'cyan', 'activity') }}
+  {{ stat_card('Training Sessions', sessions | length, 'SQLite training_sessions', 'blue', 'brain') }}
+  {{ stat_card('Comparisons', comparisons | length, 'SQLite comparison_runs', 'green', 'layers') }}
+  {{ stat_card(
+    'Best RL Reward',
+    ('%.1f' | format(best_reward)) if best_reward is not none else '—',
+    (latest_episodes_count ~ ' episodes in active model') if active_model else 'No active model',
+    'amber',
+    'clock'
+  ) }}
+</section>
+
+<!-- 1. Simulation Summary -->
+<section class="card mb-6">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">1. Simulation Summary</h2>
+      <p class="card-subtitle">Active intersection: <span class="mono text-cyan">{{ active_intersection.code if active_intersection else 'N/A' }}</span> &middot; Live clock: <span class="mono">{{ live_sim.sim_time_sec }}s</span></p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Run Name</th>
+          <th>Controller</th>
+          <th>Scenario</th>
+          <th>Cleared / Total</th>
+          <th>Avg Wait</th>
+          <th>Avg Queue</th>
+          <th>Switches</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in sim_runs %}
+        <tr>
+          <td class="fw-600">{{ r.name }}</td>
+          <td><span class="badge badge-neutral">{{ r.controller_type }}</span></td>
+          <td class="mono text-xs">{{ r.scenario_name }}</td>
+          <td class="mono">{{ r.vehicles_cleared }} / {{ r.total_vehicles }}</td>
+          <td class="mono">{{ r.avg_wait_time_sec }}s</td>
+          <td class="mono">{{ r.avg_queue_length }}</td>
+          <td class="mono">{{ r.phase_switches }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted" style="text-align:center;padding:1.4rem;">No saved simulation snapshots yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 2. AI Training Summary -->
+<section class="card mb-6">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">2. AI Training Summary</h2>
+      <p class="card-subtitle">Persisted Tabular Q-Learning sessions and active artifact details</p>
+    </div>
+    {% if active_model %}{{ status_badge(active_model.label, 'green') }}{% else %}{{ status_badge('Untrained', 'neutral') }}{% endif %}
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Session</th>
+          <th>Scenario</th>
+          <th>Episodes</th>
+          <th>&alpha; / &gamma;</th>
+          <th>Epsilon</th>
+          <th>Seed</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in sessions %}
+        <tr>
+          <td class="fw-600">{{ s.name }}</td>
+          <td class="mono text-xs">{{ s.scenario_name }}</td>
+          <td class="mono">{{ s.episodes_completed }} / {{ s.total_episodes }}</td>
+          <td class="mono text-xs">{{ s.alpha }} / {{ s.gamma }}</td>
+          <td class="mono text-xs">{{ s.epsilon_start }} &rarr; {{ s.epsilon_end }}</td>
+          <td class="mono text-xs">{{ s.random_seed }}</td>
+          <td>{{ status_badge('Active' if s.is_active_model else s.status | title, 'green' if s.is_active_model else 'blue') }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted" style="text-align:center;padding:1.4rem;">No training sessions recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 3. Performance Comparison Summary -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">3. Performance Comparison Summary</h2>
+      <p class="card-subtitle">Paired-seed Fixed-Time vs. Q-Learning adaptive control benchmarks</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Label</th>
+          <th>Scenario</th>
+          <th>Fixed Wait</th>
+          <th>RL Wait</th>
+          <th>Wait &Delta;</th>
+          <th>Queue &Delta;</th>
+          <th>Throughput &Delta;</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in comparisons %}
+        <tr>
+          <td class="fw-600">{{ c.label }}</td>
+          <td class="mono text-xs">{{ c.scenario_name }}</td>
+          <td class="mono">{{ c.fx_avg_wait_sec }}s</td>
+          <td class="mono text-green">{{ c.rl_avg_wait_sec }}s</td>
+          <td class="mono {% if c.wait_improvement_pct >= 0 %}text-green{% else %}text-amber{% endif %}">{{ '%+.2f%%' | format(c.wait_improvement_pct) }}</td>
+          <td class="mono {% if c.queue_improvement_pct >= 0 %}text-green{% else %}text-amber{% endif %}">{{ '%+.2f%%' | format(c.queue_improvement_pct) }}</td>
+          <td class="mono {% if c.throughput_improvement_pct >= 0 %}text-green{% else %}text-amber{% endif %}">{{ '%+.2f%%' | format(c.throughput_improvement_pct) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted" style="text-align:center;padding:1.4rem;">No performance comparisons recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

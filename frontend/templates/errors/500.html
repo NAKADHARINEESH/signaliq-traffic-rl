@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+
+{% block title %}500 Server Error{% endblock %}
+{% set page_title = 'Server Error' %}
+
+{% block content %}
+<div class="error-wrap">
+  <div class="card error-card">
+    <div class="error-code">500</div>
+    <h1 class="mt-4" style="font-size:1.35rem;">Internal Control Error</h1>
+    <p class="text-secondary text-sm mt-2">
+      An unexpected server error occurred while processing your request. Please inspect the Flask
+      console or audit logs and try again.
+    </p>
+    <div class="mt-6">
+      <a href="{{ url_for('main.overview') }}" class="btn btn-primary">Return to Overview</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

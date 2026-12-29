@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% from 'components/_macros.html' import status_badge %}
+
+{% block title %}RL Settings{% endblock %}
+{% set page_title = 'Q-Learning & Simulation Settings' %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Reinforcement Learning Configuration</h1>
+    <p>
+      Configure mathematically validated Q-Learning hyperparameters, discrete simulation parameters,
+      and reward penalty weights. Saved directly to SQLite and consumed by the Phase 2 environment
+      and Phase 3 agent contracts (<span class="mono">ai/config.py</span>).
+    </p>
+  </div>
+  <div class="header-actions">
+    {{ status_badge('SQLite Persisted', 'cyan') }}
+  </div>
+</div>
+
+{% set category_titles = {
+  'rl_hyperparameters': ('Q-Learning Hyperparameters', 'Controls Bellman update learning rate, discount horizon, and epsilon-greedy exploration decay.'),
+  'simulation': ('Simulation Environment Bounds', 'Discrete time step duration, episode horizon, and state queue discretization parameters.'),
+  'reward_function': ('Reward Function Weights', 'Balances waiting-queue minimization against phase-switching stability penalties.')
+} %}
+
+<form id="settings-form" novalidate>
+  <div class="grid grid-2 mb-6" style="align-items: start;">
+    {% for category, items in settings_grouped.items() %}
+    {% set meta = category_titles.get(category, (category | replace('_', ' ') | title, 'System configuration group.')) %}
+    <section class="card{% if category == 'rl_hyperparameters' %} {% endif %}">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">{{ meta[0] }}</h2>
+          <p class="card-subtitle">{{ meta[1] }}</p>
+        </div>
+      </div>
+
+      <div class="form-grid" style="grid-template-columns: minmax(0, 1fr);">
+        {% for s in items %}
+        <div class="form-group">
+          <label class="form-label" for="setting-{{ s.key }}">
+            <span>{{ s.label }}</span>
+            <span class="mono text-xs text-muted">
+              {% if s.min_val is not none and s.max_val is not none %}
+                [{{ s.min_val }} &ndash; {{ s.max_val }}]
+              {% endif %}
+            </span>
+          </label>
+          <input
+            type="number"
+            class="form-control mono"
+            id="setting-{{ s.key }}"
+            name="{{ s.key }}"
+            value="{{ s.value }}"
+            data-type="{{ s.value_type }}"
+            {% if s.min_val is not none %}min="{{ s.min_val }}"{% endif %}
+            {% if s.max_val is not none %}max="{{ s.max_val }}"{% endif %}
+            step="{% if s.value_type == 'int' %}1{% else %}any{% endif %}"
+            required
+          >
+          <span class="form-hint">{{ s.description }}</span>
+          <span class="form-error" data-error-for="{{ s.key }}"></span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+
+    <!-- Derived Schedule Summary (Real Math Preview) -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Derived Parameter Preview</h2>
+          <p class="card-subtitle">Computed live from your configured inputs</p>
+        </div>
+        {{ status_badge('Mathematical Calculation', 'green') }}
+      </div>
+
+      <div class="kv-list">
+        <div class="kv-row">
+          <span class="kv-key">Simulated Time per Episode</span>
+          <span class="kv-val text-cyan" id="preview-ep-duration">—</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key">Total Simulated Hours (Default Training)</span>
+          <span class="kv-val" id="preview-total-hours">—</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key">Discrete Queue Buckets per Approach</span>
+          <span class="kv-val" id="preview-queue-bins">—</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key">Exploration (&epsilon;) at Episode 100</span>
+          <span class="kv-val text-amber" id="preview-eps-100">—</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key">Exploration (&epsilon;) at Final Episode</span>
+          <span class="kv-val text-green" id="preview-eps-final">—</span>
+        </div>
+      </div>
+
+      <div class="callout mt-4">
+        <div>
+          <strong>Formula Used:</strong>
+          <div class="mono text-xs text-cyan mt-2">
+            &epsilon;(k) = max(&epsilon;_min, &epsilon;_0 &times; decay^k)
+          </div>
+          <p class="text-xs text-muted mt-2">
+            Upper bound on discrete state count depends on queue bins across 4 approaches,
+            active green phase (2 states), and elapsed green buckets.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
+    <span class="text-sm text-secondary" id="settings-dirty-status">All configuration values are synced with SQLite.</span>
+    <div class="header-actions">
+      <button type="button" class="btn btn-ghost" id="btn-reset-settings">Revert Changes</button>
+      <button type="submit" class="btn btn-primary" id="btn-save-settings">
+        Save Configuration
+      </button>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/settings.js') }}"></script>
+{% endblock %}

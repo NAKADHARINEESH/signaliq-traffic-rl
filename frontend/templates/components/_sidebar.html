@@ -1,0 +1,89 @@
+<aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
+  <a href="{{ url_for('main.overview') }}" class="sidebar-brand">
+    <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="SignalIQ logo">
+    <div>
+      <div class="brand-title">{{ app_meta.name }}</div>
+      <div class="brand-subtitle">{{ app_meta.subtitle }}</div>
+    </div>
+  </a>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Operations</div>
+
+    <a href="{{ url_for('main.overview') }}" class="nav-link{% if active_page == 'overview' %} active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Dashboard</span>
+    </a>
+
+    <a href="{{ url_for('main.simulation') }}" class="nav-link{% if active_page == 'simulation' %} active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      <span>Live Traffic Simulation</span>
+    </a>
+
+    <a href="{{ url_for('main.rl_training') }}" class="nav-link{% if active_page == 'rl_training' %} active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M12 5v13"/></svg>
+      <span>AI Training</span>
+    </a>
+
+    <a href="{{ url_for('main.analytics') }}" class="nav-link{% if active_page == 'analytics' %} active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span>Traffic Analytics</span>
+    </a>
+
+    <a href="{{ url_for('main.comparison') }}" class="nav-link{% if active_page == 'comparison' %} active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+      <span>Performance Comparison</span>
+    </a>
+
+    <a href="{{ url_for('main.reports') }}" class="nav-link{% if active_page == 'reports' %} active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <span>Reports</span>
+    </a>
+
+    <div class="nav-section-label mt-3">Configuration</div>
+
+    <a href="{{ url_for('main.intersections') }}" class="nav-link{% if active_page == 'intersections' %} active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6H3"/><path d="M15 3v6h6"/><path d="M9 21v-6H3"/><path d="M15 21v-6h6"/></svg>
+      <span>Intersections</span>
+    </a>
+
+    <a href="{{ url_for('main.database') }}" class="nav-link{% if active_page == 'database' %} active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+      <span>Database &amp; Logs</span>
+    </a>
+
+    <a href="{{ url_for('main.settings') }}" class="nav-link{% if active_page == 'settings' %} active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09c-.658.003-1.25.396-1.51 1Z"/></svg>
+      <span>Settings</span>
+    </a>
+
+    <a href="{{ url_for('main.architecture') }}" class="nav-link{% if active_page == 'architecture' %} active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      <span>Architecture</span>
+    </a>
+
+    {% if current_user %}
+    <form method="POST" action="{{ url_for('auth.logout') }}" style="margin-top:0.4rem;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="nav-link" style="width:100%;background:transparent;cursor:pointer;text-align:left;color:var(--signal-red-bright);">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span>Logout</span>
+      </button>
+    </form>
+    {% endif %}
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="phase-progress-meta">
+      <span class="text-secondary fw-600">Phase {{ app_meta.phase }} of {{ app_meta.total_phases }}</span>
+      <span class="mono text-cyan">{{ ((app_meta.phase / app_meta.total_phases) * 100) | round | int }}%</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" style="width: {{ ((app_meta.phase / app_meta.total_phases) * 100) | round(1) }}%;"></div>
+    </div>
+    <div class="text-xs text-muted mt-2">
+      {{ app_meta.algorithm }} &middot; {{ app_meta.database_engine }}
+    </div>
+  </div>
+</aside>
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>

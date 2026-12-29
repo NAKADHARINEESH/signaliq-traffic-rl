@@ -1,0 +1,243 @@
+{% extends 'base.html' %}
+{% from 'components/_macros.html' import stat_card, status_badge %}
+
+{% block title %}Performance Comparison{% endblock %}
+{% set page_title = 'Fixed-Time vs. Q-Learning Comparison' %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;" class="mb-2">
+      {{ status_badge('Phase 5 · Fair Paired-Seed Evaluation', 'green') }}
+      {{ status_badge('Identical Arrival Scenarios & Duration', 'cyan') }}
+    </div>
+    <h1>Performance Comparison</h1>
+    <p>
+      Side-by-side benchmark evaluating <strong>Traditional Fixed-Time</strong> signals against
+      your trained <strong>Q-Learning Adaptive Agent (&epsilon; = 0)</strong> on the exact same
+      random arrival seeds, initial queue states, and simulation duration.
+    </p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('main.reports') }}" class="btn btn-secondary">View Reports</a>
+  </div>
+</div>
+
+{% if not has_trained_model %}
+<div class="callout callout-amber mb-6">
+  <div>
+    <strong>Trained Model Required:</strong> No active Q-Learning model is available yet.
+    Go to <a href="{{ url_for('main.rl_training') }}">AI Training</a> and train an agent before running a fair benchmark.
+  </div>
+</div>
+{% endif %}
+
+<!-- Benchmark Runner Form -->
+<section class="card mb-6">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Run New Fair Comparison</h2>
+      <p class="card-subtitle">
+        Active model:
+        <span class="mono text-cyan">{{ active_model.label if active_model else 'None (train first)' }}</span>
+      </p>
+    </div>
+  </div>
+
+  <form id="comparison-form" class="cmp-form-grid">
+    <div class="form-group">
+      <label class="form-label" for="cmp-scenario">Scenario</label>
+      <select id="cmp-scenario" class="form-control">
+        {% for key, sc in scenarios.items() %}
+        <option value="{{ key }}" {% if key == 'rush_hour' %}selected{% endif %}>{{ sc.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="cmp-episodes">Episodes</label>
+      <input type="number" id="cmp-episodes" class="form-control mono" min="1" max="25" value="10">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="cmp-duration">Duration (s)</label>
+      <input type="number" id="cmp-duration" class="form-control mono" min="180" max="900" step="60" value="360">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="cmp-fixed-green">Fixed Green</label>
+      <select id="cmp-fixed-green" class="form-control mono">
+        <option value="10">10s</option>
+        <option value="20" selected>20s</option>
+        <option value="30">30s</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <button type="submit" class="btn btn-primary" id="btn-run-comparison" style="width:100%;" {% if not has_trained_model %}disabled{% endif %}>
+        Run Benchmark
+      </button>
+    </div>
+  </form>
+  <div id="cmp-status-msg" class="text-sm text-secondary mt-3 hidden"></div>
+</section>
+
+<!-- Improvement KPI Strip -->
+<section class="grid grid-4 mb-6" id="cmp-kpi-strip">
+  {% set latest = history[0] if history else None %}
+  <div class="stat-card tone-green">
+    <div class="stat-top"><span class="stat-label">Wait Time Reduction</span></div>
+    <div class="stat-value" id="cmp-wait-imp">
+      {% if latest %}{{ '%+.2f%%' | format(latest.wait_improvement_pct) }}{% else %}&mdash;{% endif %}
+    </div>
+    <div class="stat-foot">Positive = RL lower wait</div>
+  </div>
+  <div class="stat-card tone-cyan">
+    <div class="stat-top"><span class="stat-label">Queue Reduction</span></div>
+    <div class="stat-value" id="cmp-queue-imp">
+      {% if latest %}{{ '%+.2f%%' | format(latest.queue_improvement_pct) }}{% else %}&mdash;{% endif %}
+    </div>
+    <div class="stat-foot">Positive = RL shorter queues</div>
+  </div>
+  <div class="stat-card tone-blue">
+    <div class="stat-top"><span class="stat-label">Throughput Gain</span></div>
+    <div class="stat-value" id="cmp-tput-imp">
+      {% if latest %}{{ '%+.2f%%' | format(latest.throughput_improvement_pct) }}{% else %}&mdash;{% endif %}
+    </div>
+    <div class="stat-foot">Vehicles cleared / minute</div>
+  </div>
+  <div class="stat-card tone-amber">
+    <div class="stat-top"><span class="stat-label">Saved Benchmarks</span></div>
+    <div class="stat-value" id="cmp-total-runs">{{ history | length }}</div>
+    <div class="stat-foot">Stored in SQLite</div>
+  </div>
+</section>
+
+<!-- Head-to-Head Table + Chart -->
+<section class="grid grid-2 mb-6">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Side-by-Side Metrics</h2>
+        <p class="card-subtitle" id="cmp-active-label">
+          {{ latest.label if latest else 'Run a benchmark to view exact numbers' }}
+        </p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th>Fixed-Time</th>
+            <th>Q-Learning (RL)</th>
+            <th>Improvement</th>
+          </tr>
+        </thead>
+        <tbody id="cmp-metrics-body">
+          {% if latest %}
+          <tr>
+            <td class="fw-600">Avg Waiting Time</td>
+            <td class="mono">{{ latest.fx_avg_wait_sec }}s</td>
+            <td class="mono text-green">{{ latest.rl_avg_wait_sec }}s</td>
+            <td class="mono fw-600 {% if latest.wait_improvement_pct >= 0 %}text-green{% else %}text-amber{% endif %}">{{ '%+.2f%%' | format(latest.wait_improvement_pct) }}</td>
+          </tr>
+          <tr>
+            <td class="fw-600">Avg Queue Length</td>
+            <td class="mono">{{ latest.fx_avg_queue }}</td>
+            <td class="mono text-green">{{ latest.rl_avg_queue }}</td>
+            <td class="mono fw-600 {% if latest.queue_improvement_pct >= 0 %}text-green{% else %}text-amber{% endif %}">{{ '%+.2f%%' | format(latest.queue_improvement_pct) }}</td>
+          </tr>
+          <tr>
+            <td class="fw-600">Total Vehicles Processed</td>
+            <td class="mono">{{ latest.fx_total_cleared }}</td>
+            <td class="mono text-cyan">{{ latest.rl_total_cleared }}</td>
+            <td class="mono text-secondary">{{ '%+d veh' | format(latest.rl_total_cleared - latest.fx_total_cleared) }}</td>
+          </tr>
+          <tr>
+            <td class="fw-600">Throughput (veh/min)</td>
+            <td class="mono">{{ latest.fx_throughput_veh_min }}</td>
+            <td class="mono text-cyan">{{ latest.rl_throughput_veh_min }}</td>
+            <td class="mono fw-600 {% if latest.throughput_improvement_pct >= 0 %}text-green{% else %}text-amber{% endif %}">{{ '%+.2f%%' | format(latest.throughput_improvement_pct) }}</td>
+          </tr>
+          <tr>
+            <td class="fw-600">Avg Phase Switches</td>
+            <td class="mono">{{ latest.fx_avg_switches }}</td>
+            <td class="mono">{{ latest.rl_avg_switches }}</td>
+            <td class="mono text-secondary">{{ '%+.1f' | format(latest.rl_avg_switches - latest.fx_avg_switches) }}</td>
+          </tr>
+          <tr>
+            <td class="fw-600">Avg Cumulative Reward</td>
+            <td class="mono">{{ latest.fx_avg_reward }}</td>
+            <td class="mono text-green">{{ latest.rl_avg_reward }}</td>
+            <td class="mono text-cyan">{{ '%+.2f' | format(latest.rl_avg_reward - latest.fx_avg_reward) }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="4" class="text-muted" style="text-align:center;padding:1.5rem;">No comparison benchmarks recorded yet.</td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Controller Comparison Chart</h2>
+        <p class="card-subtitle">Visualizing Fixed-Time vs. Adaptive RL performance</p>
+      </div>
+    </div>
+    <div class="chart-box" style="height:260px;">
+      <canvas id="cmpBarChart"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- Historical Comparison Runs -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Saved Comparison History (SQLite)</h2>
+      <p class="card-subtitle">All benchmarks persisted in <span class="mono">comparison_runs</span></p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Label</th>
+          <th>Scenario</th>
+          <th>Ep / Dur</th>
+          <th>Fixed Wait</th>
+          <th>RL Wait</th>
+          <th>Wait &Delta;</th>
+          <th>Queue &Delta;</th>
+          <th>Throughput &Delta;</th>
+        </tr>
+      </thead>
+      <tbody id="cmp-history-body">
+        {% for c in history %}
+        <tr>
+          <td class="fw-600">{{ c.label }}</td>
+          <td><span class="badge badge-neutral">{{ c.scenario_name }}</span></td>
+          <td class="mono text-xs">{{ c.episodes_count }}ep / {{ c.episode_duration_sec }}s</td>
+          <td class="mono">{{ c.fx_avg_wait_sec }}s</td>
+          <td class="mono text-green">{{ c.rl_avg_wait_sec }}s</td>
+          <td class="mono {% if c.wait_improvement_pct >= 0 %}text-green{% else %}text-amber{% endif %}">{{ '%+.2f%%' | format(c.wait_improvement_pct) }}</td>
+          <td class="mono {% if c.queue_improvement_pct >= 0 %}text-green{% else %}text-amber{% endif %}">{{ '%+.2f%%' | format(c.queue_improvement_pct) }}</td>
+          <td class="mono {% if c.throughput_improvement_pct >= 0 %}text-green{% else %}text-amber{% endif %}">{{ '%+.2f%%' | format(c.throughput_improvement_pct) }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="text-muted" style="text-align:center;padding:1.4rem;">No saved comparison benchmarks yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script id="cmp-latest-seed" type="application/json">{{ (history[0] if history else none) | tojson }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/comparison.js') }}"></script>
+{% endblock %}
